@@ -7,6 +7,7 @@ data class TmdbSearchResponse(
     val results: List<MovieDto>
 )
 data class MovieDto(
+    val id : Long? = null,
     val title: String? = "",
     val overview: String? = "",
     @JsonProperty("release_date")
