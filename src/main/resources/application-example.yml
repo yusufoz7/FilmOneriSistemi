@@ -15,4 +15,5 @@ gemini:
     key: BURAYA_GEMINI_API_KEY
 
 jwt:
-  secret: BURAYA_UZUN_BIR_SECRET_KEY
+  secret: BURAYA_EN_AZ_32_KARAKTERLIK_BIR_SECRET_KEY
+  expiration-ms: 86400000
