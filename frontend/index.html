@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CineAI - Yapay Zeka Destekli Film Öneri Sistemi</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">Cine<span>AI</span></a>
+        <div id="nav-actions" class="nav-actions"></div>
+    </nav>
+
+    <main class="container">
+        <!-- Arama Çubuğu -->
+        <form class="search-bar" onsubmit="handleSearch(event)">
+            <input type="text" id="search-input" placeholder="Film adı ara (Örn: Başlangıç, Matrix, Rambo)..." oninput="handleSearchInput(this.value)">
+            <button type="submit" class="btn btn-primary">Ara</button>
+        </form>
+
+        <!-- Arama Sonuçları (Arama yapıldığında açılır) -->
+        <section id="search-section" class="section hidden">
+            <div class="section-header">
+                <h2 class="section-title" id="search-title">Arama Sonuçları</h2>
+                <button class="btn btn-outline" onclick="clearSearch()">Aramayı Temizle</button>
+            </div>
+            <div id="search-grid" class="movie-grid"></div>
+        </section>
+
+        <!-- AI Kişiselleştirilmiş Öneri Bölümü -->
+        <section id="ai-section" class="ai-section">
+            <div class="section-header">
+                <div>
+                    <h2 class="section-title">Sana Özel AI Önerileri</h2>
+                    <p style="color: var(--text-muted); font-size: 0.9rem; margin-top: 0.25rem;">
+                        Favorilerinize ve verdiğiniz puanlara göre yapay zeka tarafından seçildi.
+                    </p>
+                </div>
+                <button id="btn-fetch-ai" class="btn btn-ai" onclick="loadAiRecommendations()">
+                    ✨ Bana Özel Öner / Yenile
+                </button>
+            </div>
+            <div id="ai-content">
+                <p style="color: var(--text-muted);">
+                    Önerilerinizi görmek için sağ üstteki <strong>"Bana Özel Öner / Yenile"</strong> butonuna tıklayın.
+                </p>
+            </div>
+        </section>
+
+        <!-- Vitrin Bölümleri -->
+        <div id="home-sections">
+            <section class="section">
+                <div class="section-header">
+                    <h2 class="section-title">Günün Trend Filmleri</h2>
+                </div>
+                <div id="trending-grid" class="movie-grid"></div>
+            </section>
+
+            <section class="section">
+                <div class="section-header">
+                    <h2 class="section-title">En Çok Favorilenenler</h2>
+                </div>
+                <div id="favorited-grid" class="movie-grid"></div>
+            </section>
+
+            <section class="section">
+                <div class="section-header">
+                    <h2 class="section-title">Kullanıcıların Yüksek Puan Verdikleri</h2>
+                </div>
+                <div id="toprated-grid" class="movie-grid"></div>
+            </section>
+        </div>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script src="js/home.js"></script>
+</body>
+</html>

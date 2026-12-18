@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Giriş Yap / Kayıt Ol - CineAI</title>
+    <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">Cine<span>AI</span></a>
+    </nav>
+
+    <div class="auth-wrapper">
+        <div class="auth-tabs">
+            <button id="tab-login" class="auth-tab active" onclick="switchTab('login')">Giriş Yap</button>
+            <button id="tab-register" class="auth-tab" onclick="switchTab('register')">Kayıt Ol</button>
+        </div>
+
+        <div id="auth-error" class="alert alert-error hidden"></div>
+
+        <!-- Giriş Formu -->
+        <form id="login-form" onsubmit="handleLogin(event)">
+            <div class="form-group">
+                <label>Kullanıcı Adı</label>
+                <input type="text" id="login-username" required>
+            </div>
+            <div class="form-group">
+                <label>Şifre</label>
+                <input type="password" id="login-password" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Giriş Yap</button>
+        </form>
+
+        <!-- Kayıt Formu -->
+        <form id="register-form" class="hidden" onsubmit="handleRegister(event)">
+            <div class="form-group">
+                <label>Kullanıcı Adı</label>
+                <input type="text" id="reg-username" autocomplete="username" minlength="3" required>
+            </div>
+            <div class="form-group">
+                <label>E-posta (Örn: ornek@gmail.com)</label>
+                <input type="email" id="reg-email" autocomplete="email" placeholder="kullanici@gmail.com" required>
+            </div>
+            <div class="form-group">
+                <label>Şifre (En az 6 karakter)</label>
+                <input type="password" id="reg-password" autocomplete="new-password" minlength="6" required>
+            </div>
+            <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center;">Kayıt Ol</button>
+        </form>
+    </div>
+
+    <script src="js/api.js"></script>
+    <script>
+        function switchTab(tab) {
+            document.getElementById("auth-error").classList.add("hidden");
+            const isLogin = tab === "login";
+            document.getElementById("login-form").classList.toggle("hidden", !isLogin);
+            document.getElementById("register-form").classList.toggle("hidden", isLogin);
+            document.getElementById("tab-login").classList.toggle("active", isLogin);
+            document.getElementById("tab-register").classList.toggle("active", !isLogin);
+        }
+
+        function showError(msg) {
+            const errBox = document.getElementById("auth-error");
+            errBox.textContent = msg;
+            errBox.classList.remove("hidden");
+        }
+
+        async function handleLogin(e) {
+            e.preventDefault();
+            try {
+                const data = await apiRequest("/auth/login", {
+                    method: "POST",
+                    body: JSON.stringify({
+                        username: document.getElementById("login-username").value.trim(),
+                        password: document.getElementById("login-password").value
+                    })
+                });
+                AuthStorage.saveUser(data);
+                window.location.href = "index.html";
+            } catch (err) {
+                showError(err.message);
+            }
+        }
+
+        async function handleRegister(e) {
+            e.preventDefault();
+            const username = document.getElementById("reg-username").value.trim();
+            const email = document.getElementById("reg-email").value.trim().toLowerCase();
+            const password = document.getElementById("reg-password").value;
+
+            // Sadece geçerli @gmail.com adreslerini kabul et
+            const gmailRegex = /^[a-zA-Z0-9._%+-]+@gmail\.com$/;
+            if (!gmailRegex.test(email)) {
+                showError("Lütfen geçerli bir @gmail.com adresi girin (Örn: adiniz@gmail.com).");
+                return;
+            }
+
+            if (password.length < 6) {
+                showError("Şifreniz en az 6 karakter uzunluğunda olmalıdır.");
+                return;
+            }
+
+            try {
+                const data = await apiRequest("/auth/register", {
+                    method: "POST",
+                    body: JSON.stringify({ username, email, password })
+                });
+                AuthStorage.saveUser(data);
+                window.location.href = "index.html";
+            } catch (err) {
+                showError(err.message);
+            }
+        }
+    </script>
+</body>
+</html>
