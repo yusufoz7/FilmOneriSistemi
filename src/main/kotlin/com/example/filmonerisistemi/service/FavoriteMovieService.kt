@@ -1,8 +1,10 @@
 package com.example.filmonerisistemi.service
 
-import com.example.filmonerisistemi.dto.MovieDetailDto
 import com.example.filmonerisistemi.dto.MovieDto
 import com.example.filmonerisistemi.entity.FavoriteMovie
+import com.example.filmonerisistemi.event.InteractionType
+import com.example.filmonerisistemi.event.UserInteractionEvent
+import com.example.filmonerisistemi.kafka.UserInteractionProducer
 import com.example.filmonerisistemi.repository.FavoriteMovieRepository
 import com.example.filmonerisistemi.repository.UserRepository
 import com.example.filmonerisistemi.tmdb.TmdbService
@@ -13,7 +15,8 @@ import org.springframework.transaction.annotation.Transactional
 class FavoriteMovieService(
     private val favoriteMovieRepository: FavoriteMovieRepository,
     private val userRepository: UserRepository,
-    private val movieService: TmdbService // TMDB'den film başlığı/posterini çekebilmek için
+    private val movieService: TmdbService,
+    private val userInteractionProducer: UserInteractionProducer
 ) {
 
     @Transactional
@@ -25,19 +28,45 @@ class FavoriteMovieService(
 
         return if (existingFavorite != null) {
             favoriteMovieRepository.delete(existingFavorite)
+
+            // Kafka Olayı: Favorilerden Çıkarıldı (UNFAVORITE)
+            userInteractionProducer.sendInteractionEvent(
+                UserInteractionEvent(
+                    userId = user.id ?: throw IllegalStateException("Kullanıcı ID'si bulunamadı!"),
+                    username = user.username,
+                    movieId = movieId,
+                    movieTitle = existingFavorite.title,
+                    interactionType = InteractionType.UNFAVORITE
+                )
+            )
+
             "Film favorilerden çıkarıldı."
         } else {
-            // TMDB'den film detayını alıp başlığını ve posterini kaydediyoruz
             val movieDetails = movieService.getMovieById(movieId)
                 ?: throw IllegalArgumentException("TMDB üzerinde film bulunamadı!")
+
+            val resolvedTitle = movieDetails.title ?: "Bilinmeyen Film"
 
             val favorite = FavoriteMovie(
                 user = user,
                 movieId = movieId,
-                title = movieDetails.title ?: "Bilinmeyen Film",
+                title = resolvedTitle,
                 posterPath = movieDetails.posterPath
             )
             favoriteMovieRepository.save(favorite)
+
+            // Kafka Olayı: Favorilere Eklendi (FAVORITE)
+            userInteractionProducer.sendInteractionEvent(
+                UserInteractionEvent(
+                    userId = user.id ?: throw IllegalStateException("Kullanıcı ID'si bulunamadı!"),
+                    username = user.username,
+                    movieId = movieId,
+                    movieTitle = resolvedTitle,
+                    genres = movieDetails.genres ?: emptyList(),
+                    interactionType = InteractionType.FAVORITE
+                )
+            )
+
             "Film favorilere eklendi."
         }
     }

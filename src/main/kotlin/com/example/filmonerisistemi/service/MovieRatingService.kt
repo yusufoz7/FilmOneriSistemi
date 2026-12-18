@@ -4,8 +4,12 @@ import com.example.filmonerisistemi.dto.MovieRatingSummaryDto
 import com.example.filmonerisistemi.dto.RateMovieRequest
 import com.example.filmonerisistemi.dto.ReviewResponseDto
 import com.example.filmonerisistemi.entity.MovieRating
+import com.example.filmonerisistemi.event.InteractionType
+import com.example.filmonerisistemi.event.UserInteractionEvent
+import com.example.filmonerisistemi.kafka.UserInteractionProducer
 import com.example.filmonerisistemi.repository.MovieRatingRepository
 import com.example.filmonerisistemi.repository.UserRepository
+import com.example.filmonerisistemi.tmdb.TmdbService
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import java.time.LocalDateTime
@@ -13,7 +17,9 @@ import java.time.LocalDateTime
 @Service
 class MovieRatingService(
     private val movieRatingRepository: MovieRatingRepository,
-    private val userRepository: UserRepository
+    private val userRepository: UserRepository,
+    private val userInteractionProducer: UserInteractionProducer,
+    private val tmdbService: TmdbService
 ) {
 
     @Transactional
@@ -52,7 +58,19 @@ class MovieRatingService(
             movieRatingRepository.save(newRating)
         }
 
+        val movieDetail = tmdbService.getMovieById(movieId)
 
+        userInteractionProducer.sendInteractionEvent(
+            UserInteractionEvent(
+                userId = user.id ?: throw IllegalStateException("Kullanıcı ID'si bulunamadı!"),
+                username = user.username,
+                movieId = movieId,
+                movieTitle = movieDetail?.title ?: "Bilinmeyen Film",
+                genres = movieDetail?.genres ?: emptyList(),
+                interactionType = InteractionType.RATE,
+                ratingValue = request.rating
+            )
+        )
 
 
         return ReviewResponseDto(
