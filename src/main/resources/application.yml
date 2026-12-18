@@ -12,7 +12,9 @@ spring:
       hibernate:
         format_sql: true
 
-    database-platform=org:
-      hibernate:
-        dialect:
-          PostgreSQLDialect:
+    database-platform: org.hibernate.dialect.PostgreSQLDialect
+
+tmdb:
+  api:
+    key: a00ca8e95525d4b37a2f9bbadf862032
+    url: https://api.themoviedb.org/3

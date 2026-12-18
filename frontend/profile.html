@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profilim - CineAI</title>
+    <link rel="stylesheet" href="css/style.css">
+    <style>
+        .profile-header {
+            background-color: var(--bg-card);
+            padding: 2rem;
+            border-radius: 14px;
+            border: 1px solid var(--border);
+            margin-bottom: 2.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+        }
+        .stats-grid {
+            display: flex;
+            gap: 1rem;
+            flex-wrap: wrap;
+        }
+        .stat-box {
+            background-color: var(--bg-dark);
+            border: 1px solid var(--border);
+            padding: 1rem 1.5rem;
+            border-radius: 10px;
+            text-align: center;
+            min-width: 130px;
+        }
+        .stat-value {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .stat-label {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            margin-top: 0.2rem;
+        }
+        .review-card {
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 1rem 1.25rem;
+            margin-bottom: 1rem;
+        }
+    </style>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">Cine<span>AI</span></a>
+        <div id="nav-actions" class="nav-actions"></div>
+    </nav>
+
+    <main class="container">
+        <a href="index.html" class="btn btn-outline" style="margin-bottom: 1.5rem;">← Ana Sayfaya Dön</a>
+
+        <!-- Kullanıcı Kartı ve İstatistikler -->
+        <div id="profile-header" class="profile-header">
+            <p style="color: var(--text-muted);">Profil bilgileri yükleniyor...</p>
+        </div>
+
+        <!-- Favori Filmlerim -->
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Favori Filmlerim</h2>
+            </div>
+            <div id="my-favorites-grid" class="movie-grid"></div>
+        </section>
+
+        <!-- Son Puan ve Yorumlarım -->
+        <section class="section">
+            <div class="section-header">
+                <h2 class="section-title">Son Değerlendirmelerim</h2>
+            </div>
+            <div id="my-reviews-list"></div>
+        </section>
+    </main>
+
+    <script src="js/api.js"></script>
+    <script>
+        document.addEventListener("DOMContentLoaded", async () => {
+            if (!AuthStorage.isLoggedIn()) {
+                window.location.href = "auth.html";
+                return;
+            }
+            renderNavbar();
+
+            try {
+                const [profile, allFavorites] = await Promise.all([
+                    apiRequest("/users/profile"),
+                    apiRequest("/favorites").catch(() => null)
+                ]);
+
+                // 1. Üst Kart ve İstatistikler
+                document.getElementById("profile-header").innerHTML = `
+                    <div>
+                        <h1 style="font-size: 1.8rem; margin-bottom: 0.25rem;">${profile.username}</h1>
+                        <p style="color: var(--text-muted);">${profile.email}</p>
+                    </div>
+                    <div class="stats-grid">
+                        <div class="stat-box">
+                            <div class="stat-value">${profile.totalFavorites}</div>
+                            <div class="stat-label">Favori Film</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value">${profile.totalRatings}</div>
+                            <div class="stat-label">Verilen Puan</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-value" style="color: #fbbf24;">★ ${profile.averageRatingGiven.toFixed(1)}</div>
+                            <div class="stat-label">Puan Ortalamam</div>
+                        </div>
+                    </div>
+                `;
+
+                // 2. Favori Filmler
+                const favoritesToRender = (allFavorites && allFavorites.length > 0)
+                    ? allFavorites
+                    : (profile.recentFavorites || []);
+
+                const grid = document.getElementById("my-favorites-grid");
+                if (favoritesToRender.length === 0) {
+                    grid.innerHTML = `<p style="color: var(--text-muted);">Henüz favori filminiz bulunmuyor.</p>`;
+                } else {
+                    grid.innerHTML = favoritesToRender.map(fav => {
+                        const id = fav.id ?? fav.movieId;
+                        const posterPath = fav.poster_path || fav.posterPath;
+                        const rawDate = fav.release_date || fav.releaseDate;
+                        const year = rawDate ? rawDate.substring(0, 4) : "-";
+                        const rating = fav.vote_average ?? fav.voteAverage;
+
+                        return `
+                            <a href="movie.html?id=${id}" class="movie-card">
+                                <img src="${getPosterUrl(posterPath)}" alt="${fav.title}">
+                                <div class="movie-card-body">
+                                    <div class="movie-title">${fav.title}</div>
+                                    <div class="movie-meta">
+                                        <span>${year}</span>
+                                        <span class="rating-badge">★ ${rating != null ? Number(rating).toFixed(1) : "-"}</span>
+                                    </div>
+                                </div>
+                            </a>
+                        `;
+                    }).join("");
+                }
+
+                // 3. Son Değerlendirmeler (Temiz Kart Tasarımı)
+                const reviewsList = document.getElementById("my-reviews-list");
+                const reviews = profile.recentReviews || [];
+                if (reviews.length === 0) {
+                    reviewsList.innerHTML = `<p style="color: var(--text-muted);">Henüz bir filme puan vermediniz veya yorum yapmadınız.</p>`;
+                } else {
+                    reviewsList.innerHTML = reviews.map(rev => {
+                        const hasComment = rev.comment && rev.comment.trim().length > 0;
+                        const dateStr = rev.createdAt
+                            ? new Date(rev.createdAt).toLocaleDateString("tr-TR", { day: "numeric", month: "short", year: "numeric" })
+                            : "";
+
+                        return `
+                            <div class="review-card">
+                                <div style="display: flex; justify-content: space-between; align-items: center; ${hasComment ? 'margin-bottom: 0.6rem;' : ''}">
+                                    <div style="display: flex; align-items: center; gap: 0.6rem;">
+                                        <span style="width: 30px; height: 30px; border-radius: 50%; background: var(--bg-dark); border: 1px solid var(--border); display: inline-flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 700; color: var(--accent);">
+                                            ${(profile.username || "K").charAt(0).toUpperCase()}
+                                        </span>
+                                        <strong>${profile.username}</strong>
+                                        ${dateStr ? `<span style="font-size: 0.78rem; color: var(--text-muted);">• ${dateStr}</span>` : ""}
+                                    </div>
+                                    <span class="rating-badge" style="background: rgba(251, 191, 36, 0.12); padding: 0.25rem 0.65rem; border-radius: 6px; font-size: 0.9rem;">
+                                        ★ ${rev.rating}/10
+                                    </span>
+                                </div>
+                                ${hasComment ? `<p style="color: #e2e8f0; font-size: 0.94rem; line-height: 1.55; padding-left: 2.35rem;">${rev.comment}</p>` : ""}
+                            </div>
+                        `;
+                    }).join("");
+                }
+            } catch (err) {
+                document.getElementById("profile-header").innerHTML = `<div class="alert alert-error">${err.message}</div>`;
+            }
+        });
+    </script>
+</body>
+</html>
